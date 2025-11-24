@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retro Snake</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/128/616/616487.png">
+<style>
+/* ==========================
+VARIABLES
+========================== */
+:root {
+--grid-size: 20;
+--tile-size: 25px;
+--board-dim: calc(var(--grid-size) * var(--tile-size));
+--bg-color: #000;
+--fg-color: #32CD32;
+--dark-fg-color: #1a6f1a;
+--error-color: #FF0000;
+--special-food-color: #FFD700;
+}
+
+/* ==========================
+BODY / CONTAINER
+========================== */
+body {
+background-color: var(--bg-color);
+color: var(--fg-color);
+font-family: monospace;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+min-height: 100vh;
+margin: 0;
+overflow: hidden;
+padding: 1rem;
+}
+
+#game-container {
+border: 4px solid var(--fg-color);
+box-shadow: 0 0 20px var(--fg-color), inset 0 0 10px var(--dark-fg-color);
+background-color: var(--bg-color);
+border-radius: 8px;
+padding: 10px;
+}
+
+/* ==========================
+GAME INFO & CONTROLS
+========================== */
+.game-info {
+display: flex;
+justify-content: space-between;
+width: var(--board-dim);
+margin-bottom: 10px;
+font-size: 1.5rem;
+font-weight: bold;
+text-shadow: 0 0 5px var(--fg-color);
+}
+
+#fps-control {
+width: var(--board-dim);
+display: flex;
+flex-direction: column;
+margin-bottom: 10px;
+}
+
+#fps-slider-wrapper {
+display: flex;
+align-items: center;
+}
+
+#fps-slider {
+flex-grow: 1;
+margin: 0 10px;
+background: var(--dark-fg-color);
+height: 8px;
+border-radius: 4px;
+}
+
+#fps-slider::-webkit-slider-thumb {
+-webkit-appearance: none;
+width: 20px;
+height: 20px;
+background: var(--fg-color);
+border-radius: 50%;
+}
+
+/* ==========================
+GAME BOARD
+========================== */
+#game-board {
+width: var(--board-dim);
+height: var(--board-dim);
+background: var(--bg-color);
+border: 2px solid var(--dark-fg-color);
+position: relative;
+}
+
+.tile {
+position: absolute;
+width: var(--tile-size);
+height: var(--tile-size);
+}
+
+.snake-segment {
+border: 1px solid var(--dark-fg-color);
+}
+
+.food.regular {
+border-radius: 50%;
+background: var(--fg-color);
+}
+
+.food.special {
+border-radius: 50%;
+background: var(--special-food-color);
+border: 2px solid var(--fg-color);
+}
+
+/* ==========================
+OVERLAY
+========================== */
+#message-overlay {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+background: rgba(0,0,0,.85);
+display: flex;
+flex-direction: column;
+justify-content: center;
+align-items: center;
+z-index: 10;
+}
+
+.retro-button {
+padding: 10px 20px;
+margin: 5px;
+font-size: 1.25rem;
+background: var(--fg-color);
+color: #000;
+border: 2px solid var(--fg-color);
+cursor: pointer;
+}
+
+.retro-button-sm {
+padding: 6px 10px;
+font-size: 1rem;
+background: var(--fg-color);
+color: #000;
+}
+
+.game-over {
+color: var(--error-color);
+}
+
+/* ==========================
+TOUCH CONTROLS
+========================== */
+#touch-controls {
+margin-top: 20px;
+display: none;
+user-select: none;
+}
+
+.ctrl-row {
+display: flex;
+justify-content: center;
+gap: 15px;
+}
+
+.dir-btn {
+width: 60px;
+height: 60px;
+border-radius: 50%;
+font-size: 2rem;
+font-weight: bold;
+background: var(--fg-color);
+border: 2px solid var(--fg-color);
+color: #000;
+cursor: pointer;
+box-shadow: 0 0 8px var(--fg-color);
+}
+
+.dir-btn:active {
+transform: scale(.9);
+}
+
+@media (max-width: 800px) {
+#touch-controls {
+display: flex;
+flex-direction: column;
+align-items: center;
+}
+}
+</style>
+</head>
+<body>
+
+<!-- ==========================
+GAME CONTAINER
+========================== -->
+<div id="game-container">
+<div class="game-info">
+<div id="score-display">Score: 0</div>
+<button id="pause-button" class="retro-button-sm" style="display:none;">PAUSE</button>
+<div id="speed-display">Speed: 5 FPS</div>
+<div id="high-score-display">High Score: 0</div>
+</div>
+
+<div id="fps-control">
+<label>Start Speed (3–15 FPS)</label>
+<div id="fps-slider-wrapper">
+<input type="range" id="fps-slider" min="3" max="15" value="5">
+<span id="selected-fps">5 FPS</span>
+</div>
+</div>
+
+<div id="game-board">
+<div id="message-overlay">
+<h2 id="overlay-title">SNAKE</h2>
+<p id="overlay-message">Use Arrow Keys or W/A/S/D</p>
+<button id="action-button" class="retro-button">START GAME</button>
+<button id="new-game-button" class="retro-button" style="display:none;">NEW GAME</button>
+<button id="quit-button" class="retro-button" style="display:none;">QUIT</button>
+</div>
+</div>
+</div>
+
+<!-- TOUCH CONTROLS -->
+<div id="touch-controls">
+<button data-dir="up" class="dir-btn">▲</button>
+<div class="ctrl-row">
+<button data-dir="left" class="dir-btn">◀</button>
+<button data-dir="right" class="dir-btn">▶</button>
+</div>
+<button data-dir="down" class="dir-btn">▼</button>
+</div>
+
+<script>
+/* ==========================
+GAME VARIABLES
+========================== */
+const board = document.getElementById("game-board");
+const overlay = document.getElementById("message-overlay");
+const actionButton = document.getElementById("action-button");
+const pauseButton = document.getElementById("pause-button");
+const newGameButton = document.getElementById("new-game-button");
+const quitButton = document.getElementById("quit-button");
+
+const scoreDisplay = document.getElementById("score-display");
+const speedDisplay = document.getElementById("speed-display");
+const highScoreDisplay = document.getElementById("high-score-display");
+
+const fpsSlider = document.getElementById("fps-slider");
+const selectedFpsDisplay = document.getElementById("selected-fps");
+
+const GRID = 20;
+const TILE = 25;
+
+let FPS = 5;
+let snake, food;
+let score = 0;
+let highScore = localStorage.getItem("snakeHighScore") || 0;
+let direction = {x:0, y:-1};
+let nextDirection = direction;
+let interval;
+let isRunning = false;
+let isPaused = false;
+
+/* SOUND EFFECTS */
+const eatSound = new Audio("https://freesound.org/data/previews/256/256113_3263906-lq.mp3");
+const specialSound = new Audio("https://freesound.org/data/previews/399/399906_5121236-lq.mp3");
+const gameOverSound = new Audio("https://freesound.org/data/previews/331/331912_3248244-lq.mp3");
+
+/* ==========================
+INIT GAME
+========================== */
+function initGame() {
+snake = [
+{x:10,y:10},
+{x:10,y:11},
+{x:10,y:12}
+];
+score = 0;
+direction = {x:0,y:-1};
+nextDirection = direction;
+FPS = parseInt(fpsSlider.value);
+spawnFood();
+updateUI();
+isRunning = true;
+isPaused = false;
+
+if(interval) clearInterval(interval);
+interval = setInterval(loop, 1000/FPS);
+
+overlay.style.display = "none";
+pauseButton.style.display = "block";
+}
+
+/* ==========================
+SPAWN FOOD
+========================== */
+function spawnFood() {
+let pos;
+do {
+pos = { x: Math.floor(Math.random()*GRID), y: Math.floor(Math.random()*GRID) };
+} while (snake.some(s => s.x===pos.x && s.y===pos.y));
+
+food = pos;
+food.special = Math.random() < 0.15; // 15% chance
+}
+
+/* ==========================
+GAME LOOP
+========================== */
+function loop() {
+if(isPaused) return;
+
+direction = nextDirection;
+const head = snake[0];
+let newHead = {x: head.x + direction.x, y: head.y + direction.y};
+
+// WRAP-AROUND
+newHead.x = (newHead.x + GRID) % GRID;
+newHead.y = (newHead.y + GRID) % GRID;
+
+// SELF COLLISION
+if(snake.some((s,i)=>i>0 && s.x===newHead.x && s.y===newHead.y)) return gameOver();
+
+snake.unshift(newHead);
+
+// EAT FOOD
+if(newHead.x===food.x && newHead.y===food.y){
+score += food.special ? 50 : 10;
+food.special ? specialSound.play() : eatSound.play();
+spawnFood();
+updateUI();
+increaseSpeed();
+} else {
+snake.pop();
+}
+
+draw();
+}
+
+/* ==========================
+DRAW FUNCTION
+========================== */
+function draw() {
+board.querySelectorAll(".snake-segment, .food").forEach(e=>e.remove());
+
+// Gradient tail
+const len = snake.length;
+snake.forEach((p,i)=>{
+const el = document.createElement("div");
+el.className = "tile snake-segment";
+el.style.left = p.x*TILE + "px";
+el.style.top = p.y*TILE + "px";
+const green = 50 + Math.floor(205*(i/len));
+el.style.background = `rgb(0,${green},0)`;
+board.appendChild(el);
+});
+
+const foodEl = document.createElement("div");
+foodEl.className = "tile food " + (food.special ? "special" : "regular");
+foodEl.style.left = food.x*TILE + "px";
+foodEl.style.top = food.y*TILE + "px";
+board.appendChild(foodEl);
+}
+
+/* ==========================
+UI & SPEED
+========================== */
+function updateUI() {
+scoreDisplay.textContent = `Score: ${score}`;
+speedDisplay.textContent = `Speed: ${FPS} FPS`;
+highScoreDisplay.textContent = `High Score: ${highScore}`;
+}
+
+function increaseSpeed() {
+if(FPS < 15) FPS += 0.5;
+clearInterval(interval);
+interval = setInterval(loop, 1000/FPS);
+}
+
+/* ==========================
+INPUT HANDLING
+========================== */
+function setNextDirection(key) {
+const dx = direction.x, dy = direction.y;
+const dirs = { up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
+let nd = dirs[key];
+if(!nd) return;
+if(nd.x!==-dx || nd.y!==-dy) nextDirection = nd;
+}
+
+document.addEventListener("keydown", e => {
+if(!isRunning) return;
+if(e.key.toLowerCase()==="p") return togglePause();
+const map = {ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right", w:"up", s:"down", a:"left", d:"right"};
+setNextDirection(map[e.key.toLowerCase()]);
+});
+
+document.querySelectorAll(".dir-btn").forEach(btn => {
+btn.addEventListener("click", ()=>{ setNextDirection(btn.dataset.dir); });
+});
+
+/* ==========================
+OVERLAY & BUTTONS
+========================== */
+actionButton.onclick = ()=> initGame();
+newGameButton.onclick = ()=> initGame();
+pauseButton.onclick = ()=> togglePause();
+quitButton.onclick = ()=> { overlay.style.display="flex"; pauseButton.style.display="none"; };
+
+function togglePause() {
+if(!isRunning) return;
+isPaused = !isPaused;
+if(isPaused){
+overlay.style.display="flex";
+document.getElementById("overlay-title").textContent = "PAUSED";
+document.getElementById("overlay-message").textContent = "Press Resume or Quit";
+actionButton.textContent = "RESUME";
+quitButton.style.display = "block";
+} else {
+overlay.style.display="none";
+quitButton.style.display="none";
+}
+}
+
+function gameOver() {
+clearInterval(interval);
+isRunning = false;
+gameOverSound.play();
+
+if(score > highScore){
+highScore = score;
+localStorage.setItem("snakeHighScore", highScore);
+}
+
+overlay.style.display="flex";
+document.getElementById("overlay-title").textContent = "GAME OVER";
+document.getElementById("overlay-message").textContent = `Final Score: ${score}`;
+actionButton.textContent = "RESTART";
+quitButton.style.display = "none";
+}
+
+/* SPEED SLIDER */
+fpsSlider.oninput = ()=>{
+selectedFpsDisplay.textContent = fpsSlider.value + " FPS";
+};
+</script>
+</body>
+</html>
